@@ -22,9 +22,16 @@ If the user's message contains any phrase in the left column, Read the skill in 
 
 > **Mandatory done-rule: applies after every build row below.** Ten deliverables are mandatory on every build and all ten fail silently. They are listed once, with owners and checks, in `complete-the-build`: read the list there. It is the handover gate, and `plan-studio-architecture` commits to it up front. Never report a build finished with any row outstanding.
 
+> **Mandatory framework rule: applies before every row below that writes app code.** The guides' code is React and Next.js. In an Angular app (`angular.json` at the root, or `@angular/core` in `package.json`), Read [`angular-studio`](angular-studio.md) first: its topic table names the Angular file that holds each step's code (install, routes, components, edit tags, slots, state, rich text, not-found pages, server rendering). Follow the row's guide for everything Studio-side, and take app code only from the Angular files. Never translate a guide's React code into Angular yourself.
+
 | If the user says… | Read |
 |---|---|
 | Any Studio request when the Studio MCP is connected | Use the Studio MCP (see `SKILL.md` § 1. Studio MCP first). The rows below apply when it isn't connected |
+| Angular app, Angular SSR, @angular/ssr, studio-angular, provideContentstackStudio, injectCompositionData, cs-studio-component, cs-studio-canvas, Studio in my Angular project | `angular-studio`, then the Angular file its topic table names |
+| install Studio in Angular, set up Studio in my Angular app, Angular environment files for Studio, Angular bundle budget exceeded | `angular-install-studio` (with `convert-project-to-studio` for a whole-project setup) |
+| Angular catch-all route, Angular canvas route, sections don't open in Angular, RenderMode for Studio, allowedHosts 400, Angular 404 for unknown pages, Angular SEO title from template | `angular-routes` |
+| register an Angular component, standalone component in Studio palette, csStudioAttrs, csStudioSlot, csStudioSlotData, injectStudioState, injectStudioRichText, Angular edit tags not editable | `angular-components` |
+| Angular hydration error, NG05, NG0908, ngSkipHydration, Angular server HTML empty, Angular canvas can't connect, CSR or SSR in Angular | `angular-ssr-and-troubleshooting` |
 | convert my project to Studio, make my project Studio compatible, Studio-compatible project, add Studio to my existing site without touching pages, minimal Studio setup, Studio as a fallback route, works with my locales in Studio | `convert-project-to-studio` |
 | add Studio to my app, is my project compatible, before I install | `analyze-project-fit` |
 | enable Studio, make this project Studio ready, make this project Studio enable, Studio setup, set up Studio, install Studio in my app | `convert-project-to-studio` |
@@ -164,7 +171,12 @@ Grouped by intent. Use when the user's message is Studio-shaped but no trigger p
 
 ### 2. Install and configure the app
 
-- **install-studio**: install + wire studio-react + Live Preview + Delivery SDK.
+- **angular-studio**: Angular entry point. Detects an Angular app, maps every topic to the Angular file with its code, and translates the build checklist into Angular terms. Read before any app-code step in an Angular project.
+- **angular-install-studio**: Angular packages, environment files, `studioSdk.init`, Live Preview, `provideContentstackStudio()`, bundle budget, first checks.
+- **angular-routes**: Angular catch-all template page (client and server rendering), canvas route, render modes, allowed hosts, layouts off the canvas, Studio off hand-coded pages, pinning a template, not-found pages and SEO.
+- **angular-components**: registering Angular components, inputs and edit tags (`[csStudioAttrs]`), `wrap: false` and `:host`, slots, slot data, lazy components, advanced built-ins, Studio state, rich text, design tokens and breakpoints.
+- **angular-ssr-and-troubleshooting**: CSR vs SSR in Angular, what the SDK does for hydration, what not to add, parallel page data, Angular symptom table.
+- **install-studio**: install + wire studio-react + Live Preview + Delivery SDK (React and Next.js; Angular: `angular-install-studio`).
 - **install-live-preview**: Live Preview alone, without the full Studio SDK.
 - **configure-studio**: set Environment, Language, Canvas URL on the Studio project.
 - **enable-visual-experience**: stack-level Live Preview + Visual Experience gate. Do this first.

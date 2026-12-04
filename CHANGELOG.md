@@ -2,6 +2,20 @@
 
 All notable changes to the Contentstack agent skills bundle. Versions match the `version` field in every plugin manifest that declares one.
 
+## Unreleased
+
+### Changed skills
+
+- **`studio` supports Angular apps.** The router checks the framework before any step with app code. In an Angular app (`angular.json`, or `@angular/core` in `package.json`) it reads the new `angular-studio` entry file, whose topic table names the Angular file holding each step's code, and never translates a guide's React code into Angular itself. The framework-neutral guides (sections, templates, bindings, provisioning, authoring by API) apply unchanged.
+  - New guides: `angular-studio` (entry, topic table, the build checklist in Angular terms), `angular-install-studio`, `angular-routes`, `angular-components`, `angular-ssr-and-troubleshooting`. They follow `@contentstack/studio-angular` and the Angular setup guides in Studio's documentation.
+  - Server-rendered Angular pages answer 404 for an unknown address through Angular's `RESPONSE_INIT` (checked on Angular 22.3).
+- `skills-index` has a framework rule, Angular trigger rows and Topic map entries.
+
+### Tooling
+
+- `scripts/check-framework-topics.mjs` checks every framework entry file: all twelve shared topics present, each row's file and section exist, every framework file is linked and indexed, and its code blocks use no other framework's APIs. CI runs it with `validate.mjs`.
+- Two routing evals, `routing-studio-angular-1` and `-2`, check that Angular requests load `studio` and read the Angular files, without React SDK advice or `ngSkipHydration` as a fix.
+
 ## 0.4.2
 
 ### Changed skills

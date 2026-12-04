@@ -30,6 +30,12 @@ node scripts/validate.mjs
 
 The plugin manifests point at the whole `skills/` folder, so a new skill needs no manifest change.
 
+## Framework code in the Studio pack
+
+The Studio guides' app code is React and Next.js. Other frameworks don't get copies of those guides: each has an entry file, `skills/studio/<framework>-studio.md`, with a `## Topic table` that maps twelve shared topics (install, SDK start, page route, canvas route, register a component, slots, slot data, state, rich text, edit tags, not-found and SEO, server rendering) to the framework file and section holding that framework's code. The router reads the entry file first when it detects the framework.
+
+To add a framework, add its entry file and the files its table names, list them in `skills-index.md`, and add its forbidden-code patterns to `scripts/check-framework-topics.mjs`. To change a shared topic, change it in the script's `TOPICS` and in every entry file. Run `node scripts/check-framework-topics.mjs`; CI runs it too.
+
 ## Choosing a slug
 
 Slugs are stable identifiers used by the `skills` CLI, slash-command invocation, and the docs. Follow the existing convention:

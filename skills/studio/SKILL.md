@@ -104,6 +104,8 @@ Fallback: if `<name>.md` isn't there, try `../<name>/SKILL.md` (a host that inst
 
 **Discover MCP execution before resolving raw HTTP credentials.** Follow `install-contentstack-mcp` to inspect callable tools in the current host and verify the target with a read call. A stored OAuth session is not evidence of a connected MCP server. Prefer available MCP operations; use OAuth HTTP for missing operations or an explicitly recorded connection limitation. Never infer tool availability solely from a conversation flag.
 
+**Check the framework before any step with app code.** The guides' code is written for React and Next.js. If the project is an Angular app (`angular.json` at the root, or `@angular/core` in `package.json`), Read [`angular-studio`](angular-studio.md) first and take every step's app code from the Angular file its topic table names. Follow the guides for everything else. Never translate a guide's React code into Angular yourself.
+
 1. Read `skills-index.md` (in this folder). It has two parts.
 
 2. **Trigger table.** Scan the user's most recent message against the phrases in the left column. If one row matches, Read that skill's file and follow it. If several match, run them in the order the table implies (installs before authoring, `analyze-project-fit` before anything state-changing).
