@@ -19,3 +19,5 @@ jobs:
           node-version: 22
       - name: Validate skills and manifests
         run: node scripts/validate.mjs
+      - name: Check framework files (topics, links, code)
+        run: node scripts/check-framework-topics.mjs
