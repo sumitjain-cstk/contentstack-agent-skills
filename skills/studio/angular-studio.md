@@ -41,6 +41,17 @@ Every framework the pack supports covers these topics. For Angular, the code liv
 
 Also in the Angular files: lazy components, Studio's advanced built-ins, design tokens and breakpoints ([`angular-components`](angular-components.md)), compositions outside template routes, keeping Studio off hand-coded pages, and pinning a template ([`angular-routes`](angular-routes.md)).
 
+## Setup order
+
+**A new Angular app**, in reading order:
+
+1. [`angular-install-studio`](angular-install-studio.md): create the app, install, environment files, `contentstack.ts`, `live-preview.ts`, an empty `register-components.ts`, `app.config.ts`, bundle budget.
+2. [`angular-routes`](angular-routes.md): `studio-page.ts` (the client- or server-rendering version), `canvas-page.ts`, `app.routes.ts`, a layout for the header and footer, `app.html`; with server rendering, `app.routes.server.ts` and `allowedHosts`.
+3. [`angular-components`](angular-components.md): register the components, after `plan-studio-architecture` and the router's atomic rule decide which ones.
+4. The Studio-side steps from the general guides (`configure-studio` for the Canvas URL, provisioning, templates), then `complete-the-build`, read through § The build checklist in Angular below.
+
+**An existing Angular app** ("make my project Studio ready", "add Studio without touching my pages"): run `convert-project-to-studio` for its scoping gate and plan, which apply to Angular unchanged. Its minimal option means Studio's template route catches only the addresses the app's own routes don't: put the app's routes first and the Studio routes from [`angular-routes`](angular-routes.md) last, or load Studio only on its routes as in § Keep Studio off hand-coded pages there. Take every step's code from the Angular files, not from that guide's Next.js and React examples.
+
 ## The build checklist in Angular
 
 The router's **Definition of done** (`SKILL.md` § 5) and `complete-the-build` list deliverables in React terms. In an Angular app they mean:

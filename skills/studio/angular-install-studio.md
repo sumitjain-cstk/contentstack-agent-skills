@@ -51,6 +51,8 @@ Requirements: Angular 20 or later with standalone components; Node.js 22.22.3+ o
    };
    ```
 
+   `environment` is the Contentstack publishing environment the site reads (the one templates are deployed to); `ng serve` and preview builds usually read the same one, with drafts on top through Live Preview.
+
    Why `livePreview` is per build: production visitors never need drafts, so their build doesn't download Live Preview (about 115 KB gzip) or use the preview token. Studio's canvas and the CMS Live Preview panel open the app from `ng serve`, or from a preview deployment built with its own environment file where `livePreview` is `true`.
 
 ### Keep tokens out of git
@@ -135,14 +137,13 @@ If the team doesn't commit tokens: add both environment files to `.gitignore`, c
    ```ts
    import "./contentstack";
    import { registerComponents } from "@contentstack/studio-angular";
-   import { BlogHero } from "../components/blog-hero";
 
    registerComponents([
-     /* one entry per component */
+     // One entry per component, added in angular-components.
    ]);
    ```
 
-4. `src/app/app.config.ts` loads the registrations and adds the provider. Keep the providers the app already has:
+4. `src/app/app.config.ts` loads the registrations and adds the provider. Keep the providers the app already has; with server rendering, replace the `provideClientHydration()` that `ng new --ssr` wrote with `provideClientHydration(withEventReplay())`:
 
    ```ts
    import { type ApplicationConfig, provideBrowserGlobalErrorListeners } from "@angular/core";
@@ -170,7 +171,7 @@ If the team doesn't commit tokens: add both environment files to `.gitignore`, c
 
 ## Raise the bundle budget
 
-An app with Studio's SDK starts at about 865 kB before compression; `ng new`'s 1 MB error budget fails the build once components are added. In `angular.json`, under the production build configuration:
+An app with Studio's SDK and a few components is about 880–920 kB before compression: past `ng new`'s 500 kB warning at once, and past its 1 MB error (the build fails) as more components and their libraries are added. Raise it up front, in `angular.json` under the production build configuration:
 
 ```json
 "budgets": [
@@ -185,7 +186,8 @@ CommonJS warnings are expected. To quiet them, add `allowedCommonJsDependencies`
 
 1. `npm start` (answer `N` to the Angular CLI analytics prompt, or set `NG_CLI_ANALYTICS=false`). The console shows no `@contentstack/*` errors and no `NG0` errors.
 2. `npm run build` succeeds.
-3. With the routes from [`angular-routes`](angular-routes.md) in place: Studio's canvas shows the app, not "Studio Can't Connect to Your Site"; registered components are under **Registered Components** in the palette; a bound value's element carries a `data-cslp` attribute.
+3. Replacing `app.html` (see [`angular-routes`](angular-routes.md)) breaks the "should render title" test `ng new` wrote in `app.spec.ts`; update or remove it.
+4. With the routes from [`angular-routes`](angular-routes.md) in place: Studio's canvas shows the app, not "Studio Can't Connect to Your Site"; registered components are under **Registered Components** in the palette; a bound value's element carries a `data-cslp` attribute.
 
 ## Pitfalls
 

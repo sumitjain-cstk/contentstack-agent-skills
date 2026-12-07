@@ -41,6 +41,9 @@ const FORBIDDEN_IN_CODE = {
     /<Slot[\s>]/,
     /<StudioComponent[\s/>]/,
     /<StudioCanvas[\s/>]/,
+    // Class names from before studio-angular dropped the Component suffix (3cc439fe).
+    /\bStudio(?:Component|Canvas|Composition|Preview|Pagination|InfiniteScroll|ResolutionFailure)Component\b/,
+    /\bVisualEditorCreateCompositionButtonComponent\b/,
   ],
 };
 

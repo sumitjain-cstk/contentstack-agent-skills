@@ -14,28 +14,22 @@ Use when the project is an Angular app and the user wants to register or fix a c
 
 A registration takes the same fields as in the React SDK (`type`, `displayName`, `props`, `thumbnailUrl`, `wrap`, `sections`, …; see `register-component` and `register-component-prop-contracts`), with an Angular component class as `component`.
 
+An atom renders one piece of content (the router's atomic rule: a hero is a Section built from atoms like this one, not one component):
+
 ```ts
-// src/app/components/blog-hero.ts
+// src/app/components/heading.ts
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { StudioAttrsDirective } from "@contentstack/studio-angular";
 
 @Component({
-  selector: "app-blog-hero",
+  selector: "app-heading",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [StudioAttrsDirective],
-  template: `
-    @if (image()) {
-      <img [src]="image()" alt="" />
-    }
-    <h1 [csStudioAttrs]="cslp()?.['title']">{{ title() }}</h1>
-    <p [csStudioAttrs]="cslp()?.['summary']">{{ summary() }}</p>
-  `,
+  template: `<h2 [csStudioAttrs]="cslp()?.['text']">{{ text() }}</h2>`,
   styles: `:host { display: block; }`,
 })
-export class BlogHero {
-  readonly title = input<string>();
-  readonly summary = input<string>();
-  readonly image = input<string>();
+export class Heading {
+  readonly text = input<string>();
   /** The Live Preview edit tag of every bound prop, by prop name. */
   readonly cslp = input<Record<string, Record<string, string>>>();
 }
@@ -45,23 +39,23 @@ export class BlogHero {
 // src/app/studio/register-components.ts
 import "./contentstack";
 import { registerComponents } from "@contentstack/studio-angular";
-import { BlogHero } from "../components/blog-hero";
+import { Heading } from "../components/heading";
 
 registerComponents([
   {
-    type: "blog-hero",
-    component: BlogHero,
-    displayName: "Blog Hero",
-    thumbnailUrl: "https://…/blog-hero.png",
+    type: "heading",
+    component: Heading,
+    displayName: "Heading",
+    thumbnailUrl: "https://…/heading.png", // an image URL Studio can load; see register-component § thumbnails
     wrap: false,
     props: {
-      title: { type: "string", displayName: "Title" },
-      summary: { type: "string", displayName: "Summary", control: "large" },
-      image: { type: "imageurl", displayName: "Image" },
+      text: { type: "string", displayName: "Text" },
     },
   },
 ]);
 ```
+
+A component with no props (it reads only Studio state or `injectData()`) registers with `props: {}`.
 
 How Studio reaches the component:
 
@@ -118,11 +112,24 @@ export class CardRowComponent {
 }
 ```
 
-Register it with `cards: { type: "slot", displayName: "Cards" }`. In the canvas an empty slot shows its drop target. `isStudioSlot(value)` tells a slot from other input values. Sections and section slots need no registration: a placed section renders with the template.
+Its registration entry (give the host a layout in `:host`, as for every `wrap: false` component):
+
+```ts
+{
+  type: "card-row",
+  component: CardRowComponent,
+  displayName: "Card Row",
+  thumbnailUrl: "https://…/card-row.png",
+  wrap: false,
+  props: { cards: { type: "slot", displayName: "Cards" } },
+}
+```
+
+In the canvas an empty slot shows its drop target. `isStudioSlot(value)` tells a slot from other input values. Sections and section slots need no registration: a placed section renders with the template.
 
 ## Slot data
 
-Give a slot's children data of the component's own (the React SDK's `<Slot data>`); authors bind the children to it as slot data (Component Data → External Data in the binding picker):
+Give a slot's children data of the component's own (the React SDK's `<Slot data>`). Authors bind the children to it as slot data: in the binding picker, the **Component Data** tab, under **External Data** (checked in Studio's current editor; older guides call it Component Default Data → Component Props):
 
 ```html
 <ng-container [csStudioSlot]="cards()" [csStudioSlotData]="{ product: product() }" />
@@ -132,7 +139,19 @@ The children see it as `component_props`, merged over inherited data; the neares
 
 ## Studio state
 
-Declare variables as in `wire-studio-state` (`registerGlobalStateVariables`, `registerComponentStateVariable`, `registerStudioFunctions`), then read and write them in a component with `injectStudioState`, a signal:
+Declare variables and functions in `register-components.ts`, imported from `@contentstack/studio-angular` (the concepts are in `wire-studio-state`; skip its React preflight, which checks `studio-react` for `useStudioState` and can't pass in an Angular app):
+
+```ts
+import { registerComponentStateVariable, registerGlobalStateVariables, registerStudioFunctions } from "@contentstack/studio-angular";
+
+registerGlobalStateVariables({ "site:greeting": { type: "string", defaultValue: "Hello" } });
+registerComponentStateVariable("site:count", { type: "number", defaultValue: 0 });
+registerStudioFunctions({
+  "site:increment": (ctx) => ctx.set<number>("site:count", (prev) => (prev ?? 0) + 1),
+});
+```
+
+Read and write them in a component with `injectStudioState`, a signal:
 
 ```ts
 import { injectStudioState } from "@contentstack/studio-angular";
@@ -148,14 +167,23 @@ Every reader updates together. The server render and hydration draw the declared
 ## Rich text
 
 ```ts
-import { injectStudioRichText } from "@contentstack/studio-angular";
+import { Component, input } from "@angular/core";
+import { injectStudioRichText, StudioAttrsDirective } from "@contentstack/studio-angular";
 
-readonly body = input<unknown>();
-readonly html = injectStudioRichText(() => ({ text: this.body() }));
-// template: <div [innerHTML]="html()"></div>
+@Component({
+  selector: "app-rich-body",
+  imports: [StudioAttrsDirective],
+  template: `<div [csStudioAttrs]="cslp()?.['body']" [innerHTML]="html()"></div>`,
+  styles: `:host { display: block; }`,
+})
+export class RichBody {
+  readonly body = input<unknown>();
+  readonly cslp = input<Record<string, Record<string, string>>>();
+  readonly html = injectStudioRichText(() => ({ text: this.body() }));
+}
 ```
 
-It returns sanitized HTML for JSON RTE, HTML and Markdown values. `[csStudioRichText]` does the same in a template. Custom element rendering and embedded entries use `registerJSONRTE`, `registerRTERenderer` and `registerEmbeddedEntryRenderer` exactly as in `register-json-rte` (shared functions).
+Register the prop as `body: { type: "json_rte", displayName: "Body" }` (or `type: "string"` for an HTML or Markdown string). A `json_rte` prop has no typing field in Studio's Settings panel: authors bind it to a JSON RTE field of the entry. Use a `string` prop (`control: "large"`) when authors should type the text. `injectStudioRichText` returns sanitized HTML for JSON RTE, HTML and Markdown values; a bound rich text field gets its edit tag like any other prop. `StudioRichTextDirective` (`[csStudioRichText]`) does the same from a template. Custom element rendering and embedded entries use `registerJSONRTE`, `registerRTERenderer` and `registerEmbeddedEntryRenderer` exactly as in `register-json-rte` (shared functions).
 
 ## Design tokens, classes and breakpoints
 
@@ -164,7 +192,11 @@ Register them after `studioSdk.init` and before `registerComponents`, for exampl
 ```ts
 import { registerBreakpoints, registerDesignClasses, registerDesignTokens } from "@contentstack/studio-angular";
 
-export const tokens = registerDesignTokens({ colorTokens: { brand: "#6c5ce7", ink: "#1b1b1f" } });
+// Always pass allowedValuesLevel: without it the Design tab's controls stay unusable (see import-design-tokens).
+export const tokens = registerDesignTokens(
+  { colorTokens: { brand: "#6c5ce7", ink: "#1b1b1f" } },
+  { allowedValuesLevel: "tokens" },
+);
 registerDesignClasses([{ name: "card-shadow", displayName: "Card shadow" }]); // CSS lives in your stylesheet
 registerBreakpoints([
   { id: "default", displayName: "Desktop", previewSize: { width: 1280, height: 800 } },

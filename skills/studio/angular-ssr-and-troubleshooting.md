@@ -38,7 +38,7 @@ npm run build && npm run serve:ssr:<app>
 curl -s http://localhost:4000/<template-address> | grep -oE '<title>[^<]*</title>|<style data-studio-ssr[^>]*>.{0,24}|<h1[^>]*>[^<]*|<script id="ng-state"'
 ```
 
-Expect a `<title>`, `<style data-studio-ssr>`, the content, and `<script id="ng-state"`. In the browser: `Angular hydrated … component(s) and … node(s), 0 component(s) were skipped.`, no `NG05` errors, no template fetch after load.
+Expect a `<title>`, `<style data-studio-ssr>`, the content, and `<script id="ng-state"`. In the browser: no `NG05` errors and no template fetch after load. Under `npm start` (a development build) the console also logs `Angular hydrated … component(s) and … node(s), 0 component(s) were skipped.`; production builds don't print it.
 
 ## Don't add
 
@@ -82,13 +82,13 @@ If a resolver used `TransferState` to hand its result to the browser, keep that 
 | Editing an entry doesn't update Live Preview | `livePreview: false`, `onEntryChange` not wired, or Live Preview init failed | Check the environment file, the page constructor, the console for "Live Preview init failed" |
 | Canvas shows the template but nothing is selectable (SSR) | The server rendered the published version for Studio's request | `mustRenderInBrowser()` in the page |
 | Server HTML empty inside `<app-studio-page>` | `RenderMode.Prerender`/`Client`, or (expected) a request with `cs-composable-studio`/`live_preview` | `RenderMode.Server`; the canvas case needs nothing |
-| Server HTML empty, log `Couldn't load the composition` | Server fetch failed | Check `environment.ts` (built server) / `environment.development.ts` (`ng serve`), including `region` |
+| The page shows its error branch, the server log has `Couldn't load the composition` (for example `API_KEY_INVALID`), and the browser fetches again after hydration | The server fetch failed; a failed fetch isn't handed to the browser, so it retries | Check `environment.ts` (built server) / `environment.development.ts` (`ng serve`): API key, tokens, environment, `region` |
 | Server log `[Contentstack Studio] Could not load a registered component.` | A lazy component's loader failed | Fix its `import()` path |
 | Server answers 400, log `URL with hostname "…" is not allowed.` | Host missing from Angular's allowed hosts | `security.allowedHosts` in `angular.json`, or `NG_ALLOWED_HOSTS` |
 | `NG05xx` hydration error | Different registrations on server and browser, or app code changing the DOM inside `<cs-studio-component>` | Register from `app.config.ts`; don't touch the rendered DOM |
 | Page flashes after load | `ngSkipHydration`, or `provideClientHydration` missing | Remove it; keep `provideClientHydration(withEventReplay())` |
 | Blank page, `NG0908: In this configuration Angular requires Zone.js` | `provideZoneChangeDetection` in a zoneless app | Remove that line |
 | `npm run build` fails: `bundle initial exceeded maximum budget` | Initial bundle past 1 MB | Raise the budget ([`angular-install-studio`](angular-install-studio.md) § Raise the bundle budget); lazy-register large components |
-| Unknown address answers 200 on the server | Not-found status not set | `RESPONSE_INIT` status 404 ([`angular-routes`](angular-routes.md) § Not-found pages and SEO) |
+| Unknown address answers 200 on the server | Not-found status not set, or the fetch failed (a failed fetch isn't a not-found) | `RESPONSE_INIT` status 404 ([`angular-routes`](angular-routes.md) § Server rendering); check the server log for a fetch error |
 
 When a symptom isn't here, check the general guides (`troubleshoot`, `troubleshoot-composition-resolution`, `troubleshoot-data-binding`); they are framework-neutral on the Studio side.

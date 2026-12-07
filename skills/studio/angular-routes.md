@@ -28,13 +28,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject } from "
 import { toSignal } from "@angular/core/rxjs-interop";
 import { Meta, Title } from "@angular/platform-browser";
 import { ActivatedRoute } from "@angular/router";
-import { injectCompositionData, StudioComponentComponent } from "@contentstack/studio-angular";
+import { injectCompositionData, StudioComponent } from "@contentstack/studio-angular";
 import { environment } from "../environments/environment";
 
 @Component({
   selector: "app-studio-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StudioComponentComponent],
+  imports: [StudioComponent],
   template: `
     @if (page.specOptions(); as specOptions) {
       <cs-studio-component [specOptions]="specOptions" />
@@ -57,9 +57,9 @@ export class StudioPage {
     const meta = inject(Meta);
     effect(() => {
       const seo = this.page.specOptions()?.seo;
-      if (!seo) return;
-      title.setTitle(seo.pageTitle);
-      meta.updateTag({ name: "description", content: seo.pageDescription });
+      // Empty strings when the template has SEO settings but no title or description: keep the app's own.
+      if (seo?.pageTitle) title.setTitle(seo.pageTitle);
+      if (seo?.pageDescription) meta.updateTag({ name: "description", content: seo.pageDescription });
     });
 
     if (environment.contentstack.livePreview) {
@@ -92,14 +92,28 @@ What the page relies on:
 - **`injectCompositionData(() => ({ url }))`** fetches the template whose Template URL matches `url`, and the content it binds; the function form follows the route. Studio matches `url` exactly: case and a trailing slash count.
 - **The query string** (Studio's canvas parameters, the draft hash) is read by the SDK from the address bar. Don't pass it.
 - **`page.specOptions()`** is `null` while loading or on failure; **`page.error()`** holds the error (`ComposableStudioError`, with a stable `code`).
-- **`refetchData()`** on `onEntryChange` refreshes bound data when an author edits an entry; `skipInitialRender: true` avoids a double fetch on load.
+- **`refetchData()`** on `onEntryChange` refreshes bound data when an author edits an entry in the CMS Live Preview panel or Visual Editor; `skipInitialRender: true` avoids a double fetch on load. Not yet confirmed end to end with the Angular SDK: if an entry edit doesn't show, check that `livePreview` is `true` in the build that's open and that the console has no "Live Preview init failed", then reload the panel. (Studio's own canvas refreshes edits itself and doesn't depend on this.)
 
 ### Server rendering
 
-Same page with two changes: the server skips the fetch for Studio's canvas and Live Preview requests, and Live Preview starts in `afterNextRender`. Replace the field and the Live Preview block:
+The whole `src/app/studio-page.ts` for a server-rendered app. It differs from the client-rendered page in three places: the server skips the fetch for Studio's canvas and Live Preview (`mustRenderInBrowser()`), Live Preview starts in `afterNextRender`, and an address with no template answers 404.
 
 ```ts
-import { afterNextRender, inject, REQUEST } from "@angular/core";
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  REQUEST,
+  RESPONSE_INIT,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { Meta, Title } from "@angular/platform-browser";
+import { ActivatedRoute } from "@angular/router";
+import { injectCompositionData, isCompositionNotFound, StudioComponent } from "@contentstack/studio-angular";
+import { environment } from "../environments/environment";
 
 /** On the server: true for Studio's canvas or a Live Preview hash. The browser renders those. */
 function mustRenderInBrowser(): boolean {
@@ -109,20 +123,65 @@ function mustRenderInBrowser(): boolean {
   return params.has("cs-composable-studio") || params.has("live_preview");
 }
 
-// In the class:
-readonly page = mustRenderInBrowser()
-  ? null
-  : injectCompositionData(() => ({
-      url: "/" + this.segments().map((segment) => segment.path).join("/"),
-    }));
+@Component({
+  selector: "app-studio-page",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [StudioComponent],
+  template: `
+    @if (page?.specOptions(); as specOptions) {
+      <cs-studio-component [specOptions]="specOptions" />
+    } @else if (notFound()) {
+      <h1>Page not found</h1>
+    } @else if (page?.error()) {
+      <p>This page couldn't load.</p>
+    }
+  `,
+})
+export class StudioPage {
+  private readonly segments = toSignal(inject(ActivatedRoute).url, { requireSync: true });
 
-// In the constructor, for Live Preview:
-afterNextRender(() => {
-  void import("./studio/live-preview").then(({ startLivePreview }) => { /* as above, with this.page?.refetchData() */ });
-});
+  readonly page = mustRenderInBrowser()
+    ? null
+    : injectCompositionData(() => ({
+        url: "/" + this.segments().map((segment) => segment.path).join("/"),
+      }));
+
+  protected notFound(): boolean {
+    return isCompositionNotFound(this.page?.error());
+  }
+
+  constructor() {
+    // The template's SEO title and description, in the server's HTML.
+    const title = inject(Title);
+    const meta = inject(Meta);
+    effect(() => {
+      const seo = this.page?.specOptions()?.seo;
+      if (seo?.pageTitle) title.setTitle(seo.pageTitle);
+      if (seo?.pageDescription) meta.updateTag({ name: "description", content: seo.pageDescription });
+    });
+
+    // 404 for an address no template matches (server only; null in the browser).
+    const response = inject(RESPONSE_INIT, { optional: true });
+    effect(() => {
+      if (response && this.notFound()) response.status = 404;
+    });
+
+    // Builds with Live Preview on, in the browser only.
+    if (environment.contentstack.livePreview) {
+      const destroyRef = inject(DestroyRef);
+      afterNextRender(() => {
+        void import("./studio/live-preview").then(({ startLivePreview }) => {
+          const livePreview = startLivePreview();
+          const callbackUid = livePreview.onEntryChange(() => this.page?.refetchData(), {
+            skipInitialRender: true,
+          });
+          destroyRef.onDestroy(() => livePreview.unsubscribeOnEntryChange(callbackUid));
+        });
+      });
+    }
+  }
+}
 ```
-
-The template uses `page?.specOptions()` and `page?.error()`, and drops the `Loading…` branch.
 
 Why `mustRenderInBrowser()`: Studio's canvas and Live Preview put the draft hash and Studio's parameters in the query string, and `injectCompositionData` can't pass the request's query on the server. Without the check, the server renders the published version, the browser hydrates it, and authors can't select or edit anything. Visitors' requests carry neither parameter, so they still render on the server.
 
@@ -151,12 +210,12 @@ Tunnels and preview hosts need adding too; on a server, `NG_ALLOWED_HOSTS` works
 
 ```ts
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { StudioCanvasComponent } from "@contentstack/studio-angular";
+import { StudioCanvas } from "@contentstack/studio-angular";
 
 @Component({
   selector: "app-canvas-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [StudioCanvasComponent],
+  imports: [StudioCanvas],
   template: `<cs-studio-canvas />`,
 })
 export class CanvasPage {}
@@ -184,7 +243,18 @@ export const routes: Routes = [
 ];
 ```
 
-`SiteLayout` renders the header, a `<router-outlet />` and the footer. To keep a third-party script out of the editor on template pages too, check `isStudioCanvas()` before loading it, or hide it with CSS under the `cs-studio-canvas` class that `provideContentstackStudio()` puts on `<html>` in the canvas.
+```ts
+// src/app/site-layout.ts
+import { Component } from "@angular/core";
+import { RouterOutlet } from "@angular/router";
+
+@Component({
+  selector: "app-site-layout",
+  imports: [RouterOutlet],
+  template: `<header>…</header><router-outlet /><footer>…</footer>`,
+})
+export class SiteLayout {}
+``` To keep a third-party script out of the editor on template pages too, check `isStudioCanvas()` before loading it, or hide it with CSS under the `cs-studio-canvas` class that `provideContentstackStudio()` puts on `<html>` in the canvas.
 
 ## Keep Studio off hand-coded pages
 
@@ -234,24 +304,11 @@ readonly page = injectCompositionData(
 
 ## Not-found pages and SEO
 
-**Not found.** `isCompositionNotFound(page.error())` is `true` when no template matches the address, and `false` when the fetch itself failed. Show a not-found page for the first, an error for the second. With server rendering, also answer 404 through Angular's `RESPONSE_INIT`:
-
-```ts
-import { inject, RESPONSE_INIT } from "@angular/core";
-import { isCompositionNotFound } from "@contentstack/studio-angular";
-
-// In the constructor:
-const response = inject(RESPONSE_INIT, { optional: true });
-effect(() => {
-  if (response && isCompositionNotFound(this.page?.error())) response.status = 404;
-});
-```
-
-The server render waits for the template fetch, so the status is set before the response goes out (checked on Angular 22.3: an unknown address answers 404 with the not-found page, a matching one 200). Check it with `curl -s -o /dev/null -w "%{http_code}" <address>` against the built server.
+**Not found.** `isCompositionNotFound(page.error())` is `true` when no template matches the address, and `false` when the fetch itself failed (bad credentials, region, network). Show a not-found page for the first and an error for the second. With server rendering, the page above also answers 404 through Angular's `RESPONSE_INIT`; the server render waits for the template fetch, so the status is set before the response goes out (checked on Angular 22.3: an unknown address answers 404 with the not-found page, a matching one 200). Check it with `curl -s -o /dev/null -w "%{http_code}" <address>` against the built server. A failed fetch still answers 200 with the error branch: return 5xx for it the same way if your hosting needs that.
 
 In Visual Editor, `<cs-visual-editor-create-composition-button [error]="page.error()">` draws your `ng-template` with a "create composition" action on a not-found page (`injectCreateComposition()` gives the same state for a control of your own).
 
-**SEO.** `page.specOptions()?.seo` holds the template's `pageTitle` and `pageDescription`; set them with Angular's `Title` and `Meta`, as in the page above. With server rendering they're in the first HTML; with client rendering only after the page loads, so crawlers that don't run JavaScript miss them. For a composition rendered against your own data, `resolveSeoMetadata(spec, context)` resolves the SEO fields against that data; `getCompositionMetadata(spec)` and `renderMetadataToHtml(metadata)` return the full metadata and its tags.
+**SEO.** `page.specOptions()?.seo` holds the template's `pageTitle` and `pageDescription`, or is `null` when the template has no SEO settings. A field bound to the entry resolves to that field's text, and falls back to the typed value when the field is empty; an empty title is `""`, so set the title only when it's non-empty, as in the page above. With server rendering they're in the first HTML; with client rendering only after the page loads, so crawlers that don't run JavaScript miss them. For a composition rendered against your own data, `resolveSeoMetadata(spec, context)` resolves the SEO fields against that data; `getCompositionMetadata(spec)` and `renderMetadataToHtml(metadata)` return the full metadata and its tags.
 
 ## Pitfalls
 
